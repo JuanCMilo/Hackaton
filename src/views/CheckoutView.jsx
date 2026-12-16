@@ -33,6 +33,7 @@ export default function CheckoutView({
   subtotal,
   customer,
   paymentMethod,
+  isSubmitting = false,
   onCustomerChange,
   onPaymentMethod,
   onSetQuantity,
@@ -315,11 +316,11 @@ export default function CheckoutView({
         <button
           type="button"
           onClick={onSend}
-          disabled={cartItems.length === 0}
+          disabled={cartItems.length === 0 || isSubmitting}
           className="flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-whatsapp text-[13.5px] font-bold text-white shadow-whatsapp transition-all hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
         >
           <MessageCircle size={18} />
-          Finalizar Compra en WhatsApp
+          {isSubmitting ? 'Guardando pedido…' : 'Finalizar Compra en WhatsApp'}
         </button>
         <p className="mt-1.5 text-center text-[9px] font-medium text-muted">
           Se abrirá WhatsApp con tu pedido listo para enviar

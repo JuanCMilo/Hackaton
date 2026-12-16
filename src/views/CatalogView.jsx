@@ -1,11 +1,13 @@
 import { Flower2, Search, Sparkles, Truck, UserRound, X } from 'lucide-react'
-import { categories } from '../data/products'
+import { categories as defaultCategories } from '../data/products'
 import BottomNav from '../components/BottomNav'
 import ProductCard from '../components/ProductCard'
 import Stepper from '../components/Stepper'
 
 export default function CatalogView({
   products,
+  loading = false,
+  error = null,
   cart,
   search,
   category,
@@ -19,6 +21,11 @@ export default function CatalogView({
   subtotal,
 }) {
   const normalizedSearch = search.trim().toLowerCase()
+
+  const dynamicCategories =
+    products.length > 0
+      ? ['Todos', ...new Set(products.map((product) => product.category))]
+      : defaultCategories
 
   const filtered = products.filter((product) => {
     const matchesCategory = category === 'Todos' || product.category === category
@@ -102,7 +109,7 @@ export default function CatalogView({
           role="group"
           aria-label="Filtrar por categoría"
         >
-          {categories.map((item) => {
+          {dynamicCategories.map((item) => {
             const isActive = category === item
             return (
               <button
@@ -110,10 +117,11 @@ export default function CatalogView({
                 type="button"
                 onClick={() => onCategory(item)}
                 aria-pressed={isActive}
-                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold transition-all active:scale-95 ${isActive
+                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold transition-all active:scale-95 ${
+                  isActive
                     ? 'border-wine bg-wine text-white shadow-cta'
                     : 'border-blush-200 bg-white text-muted hover:border-wine/30 hover:text-wine'
-                  }`}
+                }`}
               >
                 {item}
               </button>
@@ -140,6 +148,12 @@ export default function CatalogView({
           </div>
         </div>
 
+        {error && (
+          <p className="mx-5 mt-3 rounded-xl border border-blush-200 bg-blush-100/80 px-3 py-2 text-[10.5px] font-medium text-wine">
+            {error}
+          </p>
+        )}
+
         <div className="mt-7 flex items-end justify-between px-5">
           <div>
             <p className="eyebrow">Selección curada</p>
@@ -151,11 +165,22 @@ export default function CatalogView({
             aria-live="polite"
             className="rounded-full bg-blush-100 px-2.5 py-1 text-[9.5px] font-bold text-wine"
           >
-            {filtered.length} {filtered.length === 1 ? 'diseño' : 'diseños'}
+            {loading
+              ? 'Cargando…'
+              : `${filtered.length} ${filtered.length === 1 ? 'diseño' : 'diseños'}`}
           </span>
         </div>
 
-        {filtered.length > 0 ? (
+        {loading ? (
+          <div className="mt-3.5 space-y-3.5 px-5">
+            {[1, 2, 3].map((item) => (
+              <div
+                key={item}
+                className="h-[118px] animate-pulse rounded-2xl border border-blush-200/70 bg-white/70"
+              />
+            ))}
+          </div>
+        ) : filtered.length > 0 ? (
           <div className="mt-3.5 space-y-3.5 px-5">
             {filtered.map((product) => (
               <ProductCard
