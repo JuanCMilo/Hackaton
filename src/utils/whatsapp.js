@@ -7,8 +7,15 @@ import { formatCOP } from './format'
  * @param {{name: string, timeSlot: string, message: string}} customerData
  * @param {string} paymentMethod
  * @param {number} total
+ * @param {string | null} [orderCode]
  */
-export const buildWhatsAppMessage = (cart, customerData, paymentMethod, total) => {
+export const buildWhatsAppMessage = (
+  cart,
+  customerData,
+  paymentMethod,
+  total,
+  orderCode = null,
+) => {
   const itemLines = cart
     .map(
       ({ product, quantity }) =>
@@ -23,6 +30,7 @@ export const buildWhatsAppMessage = (cart, customerData, paymentMethod, total) =
 
   return [
     '✨ ¡Hola Creative House! Quiero confirmar mi pedido:',
+    ...(orderCode ? [`🧾 Código de pedido: ${orderCode}`] : []),
     '',
     itemLines,
     '',
@@ -38,7 +46,19 @@ export const buildWhatsAppMessage = (cart, customerData, paymentMethod, total) =
 /**
  * Genera la URL de WhatsApp con el pedido codificado.
  */
-export const buildWhatsAppUrl = (cart, customerData, paymentMethod, total) => {
-  const message = buildWhatsAppMessage(cart, customerData, paymentMethod, total)
+export const buildWhatsAppUrl = (
+  cart,
+  customerData,
+  paymentMethod,
+  total,
+  orderCode = null,
+) => {
+  const message = buildWhatsAppMessage(
+    cart,
+    customerData,
+    paymentMethod,
+    total,
+    orderCode,
+  )
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`
 }

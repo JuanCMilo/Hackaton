@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { findProduct, products } from './data/products'
+import { products as fallbackProducts } from './data/products'
+import { fetchProducts } from './services/productsService'
+import { createOrder } from './services/ordersService'
 import CatalogView from './views/CatalogView'
 import CheckoutView from './views/CheckoutView'
 import ProductDetailView from './views/ProductDetailView'
@@ -7,6 +9,11 @@ import Toast from './components/Toast'
 import { buildWhatsAppUrl } from './utils/whatsapp'
 
 export default function App() {
+  const [products, setProducts] = useState([])
+  const [loadingProducts, setLoadingProducts] = useState(true)
+  const [productsError, setProductsError] = useState(null)
+  const [isSubmittingOrder, setIsSubmittingOrder] = useState(false)
+
   const [screen, setScreen] = useState('catalog')
   const [activeProductId, setActiveProductId] = useState(null)
   const [cart, setCart] = useState({})
@@ -21,12 +28,38 @@ export default function App() {
   const [paymentMethod, setPaymentMethod] = useState('Nequi')
   const [toast, setToast] = useState(null)
 
+  useEffect(() => {
+    let isMounted = true
+
+    async function loadProducts() {
+      try {
+        setLoadingProducts(true)
+        setProductsError(null)
+        const data = await fetchProducts()
+        if (isMounted) setProducts(data)
+      } catch (error) {
+        console.error(error)
+        if (isMounted) {
+          setProductsError('No pudimos conectar con Supabase; mostrando catálogo local.')
+          setProducts(fallbackProducts)
+        }
+      } finally {
+        if (isMounted) setLoadingProducts(false)
+      }
+    }
+
+    loadProducts()
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
   const cartItems = useMemo(
     () =>
       products
         .filter((product) => (cart[product.id] ?? 0) > 0)
         .map((product) => ({ product, quantity: cart[product.id] })),
-    [cart],
+    [products, cart],
   )
 
   const itemCount = useMemo(
@@ -39,7 +72,10 @@ export default function App() {
     [cartItems],
   )
 
-  const activeProduct = findProduct(activeProductId)
+  const activeProduct = useMemo(
+    () => products.find((product) => product.id === activeProductId),
+    [products, activeProductId],
+  )
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -113,10 +149,33 @@ export default function App() {
   const updateCustomer = (field, value) =>
     setCustomer((previous) => ({ ...previous, [field]: value }))
 
-  const sendToWhatsApp = () => {
-    if (cartItems.length === 0) return
-    const url = buildWhatsAppUrl(cartItems, customer, paymentMethod, subtotal)
-    window.open(url, '_blank', 'noopener,noreferrer')
+  const sendToWhatsApp = async () => {
+    if (cartItems.length === 0 || isSubmittingOrder) return
+
+    setIsSubmittingOrder(true)
+    let orderCode = null
+
+    try {
+      const savedOrder = await createOrder({
+        cartItems,
+        customer,
+        paymentMethod,
+        subtotal,
+      })
+      orderCode = savedOrder.orderCode
+      showToast(`Pedido ${orderCode} guardado`)
+    } catch (error) {
+      console.error(error)
+      showToast('No se pudo guardar en BD, abriendo WhatsApp…')
+    } finally {
+      setIsSubmittingOrder(false)
+    }
+
+    const url = buildWhatsAppUrl(cartItems, customer, paymentMethod, subtotal, orderCode)
+    const popup = window.open(url, '_blank', 'noopener,noreferrer')
+    if (!popup) {
+      window.location.href = url
+    }
   }
 
   return (
@@ -124,6 +183,8 @@ export default function App() {
       {screen === 'catalog' && (
         <CatalogView
           products={products}
+          loading={loadingProducts}
+          error={productsError}
           cart={cart}
           search={search}
           category={category}
@@ -157,6 +218,7 @@ export default function App() {
           subtotal={subtotal}
           customer={customer}
           paymentMethod={paymentMethod}
+          isSubmitting={isSubmittingOrder}
           onCustomerChange={updateCustomer}
           onPaymentMethod={setPaymentMethod}
           onSetQuantity={setQuantity}
